@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Price Tracker & Deal Analyzer</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: #f4f6f8;
+      color: #333;
+    }
+
+    header {
+      background: #2874f0;
+      color: white;
+      padding: 16px;
+      text-align: center;
+    }
+
+    .search-box {
+      display: flex;
+      justify-content: center;
+      margin: 20px;
+      gap: 10px;
+    }
+
+    input {
+      padding: 10px;
+      width: 260px;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+    }
+
+    button {
+      padding: 10px 16px;
+      border: none;
+      background: #2874f0;
+      color: white;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #1b5fd1;
+    }
+
+    .products {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 20px;
+      padding: 20px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 8px;
+      padding: 15px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+
+    .card img {
+      width: 100%;
+      height: 200px;
+      object-fit: contain;
+    }
+
+    .price {
+      font-size: 18px;
+      font-weight: bold;
+      margin: 8px 0;
+    }
+
+    .badge {
+      padding: 5px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      display: inline-block;
+      margin-top: 5px;
+    }
+
+    .best {
+      background: #4caf50;
+      color: white;
+    }
+
+    .wait {
+      background: #ff9800;
+      color: white;
+    }
+
+    .drop {
+      background: #2196f3;
+      color: white;
+    }
+
+    .alert-box {
+      margin-top: 10px;
+    }
+
+    .loader {
+      text-align: center;
+      font-size: 18px;
+      margin-top: 30px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Smart Price Tracker & Deal Analyzer</h1>
+    <p>Flipkart‑Inspired Product Deal Intelligence</p>
+  </header>
+
+  <div class="search-box">
+    <input type="text" id="searchInput" placeholder="Search product..." />
+    <button onclick="searchProduct()">Search</button>
+  </div>
+
+  <div id="loader" class="loader"></div>
+  <div class="products" id="productContainer"></div>
+
+  <script>
+    const API_URL = "https://fakestoreapi.com/products";
+
+    async function searchProduct() {
+      const query = document.getElementById("searchInput").value.toLowerCase();
+      const container = document.getElementById("productContainer");
+      const loader = document.getElementById("loader");
+
+      container.innerHTML = "";
+      loader.innerText = "Loading products...";
+
+      try {
+        const res = await fetch(API_URL);
+        const products = await res.json();
+
+        loader.innerText = "";
+
+        const filtered = products.filter(p =>
+          p.title.toLowerCase().includes(query)
+        );
+
+        if (filtered.length === 0) {
+          container.innerHTML = "<h3>No products found</h3>";
+          return;
+        }
+
+        filtered.forEach(product => renderProduct(product));
+
+      } catch (error) {
+        loader.innerText = "Failed to load data";
+      }
+    }
+
+    function renderProduct(product) {
+      const container = document.getElementById("productContainer");
+
+      const oldPrice = getOldPrice(product.id, product.price);
+      const dealStatus = analyzeDeal(oldPrice, product.price, product.rating.rate);
+
+      const card = document.createElement("div");
+      card.className = "card";
+
+      card.innerHTML = `
+        <img src="${product.image}" />
+        <h3>${product.title}</h3>
+        <p class="price">₹ ${product.price}</p>
+        <p>Rating: ⭐ ${product.rating.rate}</p>
+        <span class="badge ${dealStatus.class}">${dealStatus.text}</span>
+        <div class="alert-box">
+          <input type="number" placeholder="Target price" id="alert-${product.id}" />
+          <button onclick="setAlert(${product.id}, ${product.price})">Set Alert</button>
+        </div>
+      `;
+
+      container.appendChild(card);
+      savePrice(product.id, product.price);
+    }
+
+    function analyzeDeal(oldPrice, currentPrice, rating) {
+      if (!oldPrice) return { text: "New Product", class: "wait" };
+
+      const dropPercent = ((oldPrice - currentPrice) / oldPrice) * 100;
+
+      if (dropPercent >= 10 && rating >= 4) {
+        return { text: "Best Time to Buy", class: "best" };
+      } else if (dropPercent > 0) {
+        return { text: "Price Dropped", class: "drop" };
+      } else {
+        return { text: "Wait for Better Deal", class: "wait" };
+      }
+    }
+
+    function savePrice(id, price) {
+      let history = JSON.parse(localStorage.getItem("priceHistory")) || {};
+      history[id] = price;
+      localStorage.setItem("priceHistory", JSON.stringify(history));
+    }
+
+    function getOldPrice(id, currentPrice) {
+      let history = JSON.parse(localStorage.getItem("priceHistory")) || {};
+      return history[id] || currentPrice;
+    }
+
+    function setAlert(id, currentPrice) {
+      const target = document.getElementById(`alert-${id}`).value;
+      if (!target) return alert("Enter target price");
+
+      if (currentPrice <= target) {
+        alert("🎉 Price already below target!");
+      } else {
+        alert("🔔 Alert set! You will be notified when price drops.");
+      }
+    }
+  </script>
+</body>
+</html>
